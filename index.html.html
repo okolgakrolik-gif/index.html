@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Cypr w 3 dni – animacja + rozpiska</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #f6f7f9;
+}
+header {
+    background: linear-gradient(120deg, #0f766e, #0891b2);
+    color: white;
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+}
+section {
+    max-width: 1000px;
+    margin: auto;
+    padding: 2rem 1.5rem;
+}
+.controls {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+button {
+    padding: 0.6rem 1.2rem;
+    border: none;
+    border-radius: 999px;
+    background: #0f766e;
+    color: white;
+    cursor: pointer;
+}
+button:hover { opacity: 0.85; }
+
+#map {
+    height: 520px;
+    border-radius: 16px;
+    margin-bottom: 2rem;
+}
+
+/* Rozpiska dni */
+.day-summary {
+    margin-bottom: 1.5rem;
+}
+.day-title {
+    font-size: 1.2rem;
+    font-weight: bold;
+    margin-bottom: 0.4rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+    color: white;
+    display: inline-block;
+}
+.day1 { background: #ef4444; }
+.day2 { background: #f59e0b; }
+.day3 { background: #10b981; }
+
+ul {
+    margin-top: 0.4rem;
+    padding-left: 1.2rem;
+}
+li { margin-bottom: 0.3rem; }
+
+footer {
+    text-align: center;
+    padding: 1rem;
+    font-size: 0.9rem;
+    color: #666;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🇨🇾 Cypr w 3 dni</h1>
+<p>Animowana trasa + rozpiska miejsc 🚗✨</p>
+</header>
+
+<section>
+
+<div class="controls">
+    <button onclick="playDay(1)">▶ Dzień 1</button>
+    <button onclick="playDay(2)">▶ Dzień 2</button>
+    <button onclick="playDay(3)">▶ Dzień 3</button>
+    <button onclick="resetMap()">⟲ Reset</button>
+</div>
+
+<div id="map"></div>
+
+<!-- Rozpiska dni -->
+<div class="day-summary">
+    <div class="day-title day1">Dzień 1</div>
+    <ul>
+        <li>Grobowce Królów – szybka dawka WOW</li>
+        <li>Kato Pafos – mozaiki</li>
+        <li>Petra tou Romiou – Skała Afrodyty</li>
+        <li>Kourion – teatr nad klifem</li>
+        <li>Port Pafos – zachód słońca</li>
+    </ul>
+</div>
+
+<div class="day-summary">
+    <div class="day-title day2">Dzień 2</div>
+    <ul>
+        <li>Półwysep Akamas – dzika natura</li>
+        <li>Wąwóz Avakas – krótki trekking</li>
+        <li>Blue Lagoon – kąpiel / snorkeling</li>
+        <li>Latchi – lunch / halloumi</li>
+        <li>Chlorakas – zachód słońca na klifach</li>
+    </ul>
+</div>
+
+<div class="day-summary">
+    <div class="day-title day3">Dzień 3</div>
+    <ul>
+        <li>Wodospad Caledonia – przyjemny trekking</li>
+        <li>Kakopetria – kamienna wioska</li>
+        <li>Omodos – wino Commandaria</li>
+        <li>Powrót do Pafos – kolacja</li>
+    </ul>
+</div>
+
+</section>
+
+<footer>
+    Plan podróży • Cypr • Pafos / Chlorakas
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([34.85, 32.6], 9);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+const base = [34.8055, 32.4128];
+
+const dayColors = {1:"#ef4444", 2:"#f59e0b", 3:"#10b981"};
+
+const days = {
+1: [
+    ["Chlorakas", base],
+    ["Grobowce Królów", [34.8139, 32.4064]],
+    ["Kato Pafos", [34.7545, 32.4062]],
+    ["Petra tou Romiou", [34.6653, 32.6277]],
+    ["Kourion", [34.6649, 32.8857]],
+    ["Port Pafos", [34.7563, 32.4069]]
+],
+2: [
+    ["Chlorakas", base],
+    ["Wąwóz Avakas", [34.9846, 32.3369]],
+    ["Blue Lagoon", [35.0586, 32.3116]],
+    ["Latchi", [35.0373, 32.3964]],
+    ["Chlorakas", base]
+],
+3: [
+    ["Chlorakas", base],
+    ["Wodospad Caledonia", [34.9186, 32.8534]],
+    ["Kakopetria", [34.9021, 32.9075]],
+    ["Omodos", [34.8487, 32.8074]],
+    ["Chlorakas", base]
+]
+};
+
+let line, marker, index, interval;
+
+function resetMap() {
+    if (line) map.removeLayer(line);
+    if (marker) map.removeLayer(marker);
+    clearInterval(interval);
+}
+
+function playDay(day) {
+    resetMap();
+    const route = days[day];
+    index = 0;
+
+    line = L.polyline([], { color: dayColors[day], weight: 5 }).addTo(map);
+    marker = L.marker(route[0][1]).addTo(map);
+
+    map.fitBounds(route.map(p => p[1]));
+
+    interval = setInterval(() => {
+        if (index >= route.length) {
+            clearInterval(interval);
+            return;
+        }
+        line.addLatLng(route[index][1]);
+        marker.setLatLng(route[index][1])
+              .bindPopup(route[index][0])
+              .openPopup();
+        index++;
+    }, 800);
+}
+</script>
+
+</body>
+</html>
+
